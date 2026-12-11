@@ -8,17 +8,22 @@
 -- Lo script non cancella e non altera tabelle già presenti: se haiti.company
 -- o haiti.company_history esistono, la transazione termina con un errore.
 --
--- Convenzioni lette dal sistema Haiti in DEV (non da haiti-docs, repo privato):
---   schema di business "haiti";
---   tabella di business di riferimento: haiti.bootstrap
---     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
---     tenant_id bigint NOT NULL DEFAULT 1,
---     created_at timestamptz NOT NULL DEFAULT now();
---   storico di riferimento: haiti.bootstrap_history
---     (id bigint sequence, <tabella>_id uuid, tenant_id, event_type,
---      snapshot jsonb, created_at, created_by, deleted_at, deleted_by);
---   i commenti di tabella e colonna sono le label italiane lette da
---   Master DB Form (GET /ui/master-db-form/columns).
+-- Nomi colonna: sono i nomi variabile del foglio, fra doppi apici, così
+-- PostgreSQL non li riduce a minuscolo. xSedeLegaleLocalità e
+-- xSedeOperativaLocalità tengono la ì del foglio.
+--
+-- Alias / label: non esiste una colonna "alias" sulla tabella di business.
+-- Master DB Form legge il commento PostgreSQL e lo usa come label
+-- (GET /ui/master-db-form/columns: il campo "label" è il commento).
+-- COMMENT ON COLUMN è quindi l'alias. Le form non sono ancora create:
+-- ui_form_field.label riceverà questo testo solo quando la form verrà
+-- generata. L'alias di ui_form_source_table è l'alias della tabella
+-- intera in una form, non il nome di una colonna.
+--
+-- Le colonne id, tenant_id e created_at non sono nel foglio: ripetono
+-- haiti.bootstrap. company_history non contiene i campi Excel come
+-- colonne: li porterà il jsonb snapshot, con questi stessi nomi.
+--
 -- Nessun trigger di storico: la legenda del workbook Master DB Form dice
 -- che le tabelle *_history le scrive il sistema. Il trigger di bootstrap
 -- non è leggibile senza accesso al database.
@@ -41,73 +46,76 @@ CREATE TABLE haiti.company (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id bigint NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(),
-  company_code varchar(16) NOT NULL,
-  legal_name varchar(38) NOT NULL,
-  tax_code varchar(16) NOT NULL,
-  vat_code varchar(11) NOT NULL,
-  password varchar(38) NOT NULL,
-  class_code_1 varchar(8) NOT NULL,
-  class_code_2 varchar(8) NOT NULL,
-  parameter_code varchar(8) NOT NULL,
-  company_type_code varchar(6) NOT NULL,
-  registered_address varchar(38) NOT NULL,
-  registered_postal_code varchar(8) NOT NULL,
-  registered_city varchar(38) NOT NULL,
-  registered_province varchar(4) NOT NULL,
-  registered_country varchar(38) NOT NULL,
-  operating_address varchar(38) NOT NULL,
-  operating_postal_code varchar(8) NOT NULL,
-  operating_city varchar(38) NOT NULL,
-  operating_province varchar(4) NOT NULL,
-  operating_country varchar(38) NOT NULL,
-  notes varchar(76) NOT NULL,
-  currency_code varchar(4) NOT NULL,
-  accounting_code varchar(16) NOT NULL,
-  language_code varchar(8) NOT NULL,
-  iata_code varchar(16) NOT NULL,
-  CONSTRAINT company_tenant_code_key UNIQUE (tenant_id, company_code),
-  CONSTRAINT company_code_pattern CHECK (company_code ~ '^[A-Z0-9._-]*$'),
-  CONSTRAINT company_tax_code_pattern CHECK (tax_code ~ '^[A-Z0-9]*$'),
-  CONSTRAINT company_vat_code_pattern CHECK (vat_code ~ '^[0-9]*$'),
-  CONSTRAINT company_class_code_1_pattern CHECK (class_code_1 ~ '^[A-Z0-9._-]*$'),
-  CONSTRAINT company_class_code_2_pattern CHECK (class_code_2 ~ '^[A-Z0-9._-]*$'),
-  CONSTRAINT company_parameter_code_pattern CHECK (parameter_code ~ '^[A-Z0-9._-]*$'),
-  CONSTRAINT company_type_code_values CHECK (company_type_code IN ('PERFIS', 'GIURID', 'ALTRO', '')),
-  CONSTRAINT company_currency_code_pattern CHECK (currency_code ~ '^[A-Z0-9._-]*$'),
-  CONSTRAINT company_accounting_code_pattern CHECK (accounting_code ~ '^[A-Z0-9._-]*$'),
-  CONSTRAINT company_language_code_pattern CHECK (language_code ~ '^[A-Z0-9._-]*$'),
-  CONSTRAINT company_iata_code_pattern CHECK (iata_code ~ '^[A-Z0-9._-]*$')
+  "xCompanyID" varchar(16) NOT NULL,
+  "xRagioneSociale" varchar(38) NOT NULL,
+  "xCodiceFiscale" varchar(16) NOT NULL,
+  "xPartitaIva" varchar(11) NOT NULL,
+  "xPassword" varchar(38) NOT NULL,
+  "xClasseID1" varchar(8) NOT NULL,
+  "xClasseID2" varchar(8) NOT NULL,
+  "xParametroID" varchar(8) NOT NULL,
+  "xTipoAziendaID" varchar(6) NOT NULL,
+  "xSedeLegaleIndirizzo" varchar(38) NOT NULL,
+  "xSedeLegaleCap" varchar(8) NOT NULL,
+  "xSedeLegaleLocalità" varchar(38) NOT NULL,
+  "xSedeLocaleProvincia" varchar(4) NOT NULL,
+  "xSedeLegaleNazione" varchar(38) NOT NULL,
+  "xSedeOperativaIndirizzo" varchar(38) NOT NULL,
+  "xSedeOperativaCap" varchar(8) NOT NULL,
+  "xSedeOperativaLocalità" varchar(38) NOT NULL,
+  "xSedeOperativaProvincia" varchar(4) NOT NULL,
+  "xSedeOperativaNazione" varchar(38) NOT NULL,
+  "xNote" varchar(76) NOT NULL,
+  "xValutaID" varchar(4) NOT NULL,
+  "xCcontabileID" varchar(16) NOT NULL,
+  "xLinguaID" varchar(8) NOT NULL,
+  "xCodiceIata" varchar(16) NOT NULL,
+  CONSTRAINT company_tenant_code_key UNIQUE (tenant_id, "xCompanyID"),
+  CONSTRAINT company_xcompanyid_pattern CHECK ("xCompanyID" ~ '^[A-Z0-9._-]*$'),
+  CONSTRAINT company_xcodicefiscale_pattern CHECK ("xCodiceFiscale" ~ '^[A-Z0-9]*$'),
+  CONSTRAINT company_xpartitaiva_pattern CHECK ("xPartitaIva" ~ '^[0-9]*$'),
+  CONSTRAINT company_xclasseid1_pattern CHECK ("xClasseID1" ~ '^[A-Z0-9._-]*$'),
+  CONSTRAINT company_xclasseid2_pattern CHECK ("xClasseID2" ~ '^[A-Z0-9._-]*$'),
+  CONSTRAINT company_xparametroid_pattern CHECK ("xParametroID" ~ '^[A-Z0-9._-]*$'),
+  CONSTRAINT company_xtipoaziendaid_values CHECK ("xTipoAziendaID" IN ('PERFIS', 'GIURID', 'ALTRO', '')),
+  CONSTRAINT company_xvalutaid_pattern CHECK ("xValutaID" ~ '^[A-Z0-9._-]*$'),
+  CONSTRAINT company_xccontabileid_pattern CHECK ("xCcontabileID" ~ '^[A-Z0-9._-]*$'),
+  CONSTRAINT company_xlinguaid_pattern CHECK ("xLinguaID" ~ '^[A-Z0-9._-]*$'),
+  CONSTRAINT company_xcodiceiata_pattern CHECK ("xCodiceIata" ~ '^[A-Z0-9._-]*$')
 );
 
 COMMENT ON TABLE haiti.company IS 'Anagrafica azienda';
 COMMENT ON COLUMN haiti.company.id IS 'Identificativo';
 COMMENT ON COLUMN haiti.company.tenant_id IS 'Tenant';
 COMMENT ON COLUMN haiti.company.created_at IS 'Data inserimento';
-COMMENT ON COLUMN haiti.company.company_code IS 'Codice Azienda';
-COMMENT ON COLUMN haiti.company.legal_name IS 'Ragione Sociale';
-COMMENT ON COLUMN haiti.company.tax_code IS 'C.F.';
-COMMENT ON COLUMN haiti.company.vat_code IS 'P.IVA';
-COMMENT ON COLUMN haiti.company.password IS 'Password';
-COMMENT ON COLUMN haiti.company.class_code_1 IS 'Classe 1';
-COMMENT ON COLUMN haiti.company.class_code_2 IS 'Classe 2';
-COMMENT ON COLUMN haiti.company.parameter_code IS 'Parametro';
-COMMENT ON COLUMN haiti.company.company_type_code IS 'Forma Giuridica';
-COMMENT ON COLUMN haiti.company.registered_address IS 'Sede legale — Indirizzo';
-COMMENT ON COLUMN haiti.company.registered_postal_code IS 'Sede legale — CAP';
-COMMENT ON COLUMN haiti.company.registered_city IS 'Sede legale — Località';
-COMMENT ON COLUMN haiti.company.registered_province IS 'Sede legale — Provincia';
-COMMENT ON COLUMN haiti.company.registered_country IS 'Sede legale — Nazione';
-COMMENT ON COLUMN haiti.company.operating_address IS 'Sede operativa — Indirizzo';
-COMMENT ON COLUMN haiti.company.operating_postal_code IS 'Sede operativa — CAP';
-COMMENT ON COLUMN haiti.company.operating_city IS 'Sede operativa — Località';
-COMMENT ON COLUMN haiti.company.operating_province IS 'Sede operativa — Provincia';
-COMMENT ON COLUMN haiti.company.operating_country IS 'Sede operativa — Nazione';
-COMMENT ON COLUMN haiti.company.notes IS 'Note varie';
-COMMENT ON COLUMN haiti.company.currency_code IS 'Codice valuta';
-COMMENT ON COLUMN haiti.company.accounting_code IS 'Codice della contabilità utilizzata';
-COMMENT ON COLUMN haiti.company.language_code IS 'Codice lingua';
-COMMENT ON COLUMN haiti.company.iata_code IS 'Codice IATA';
+COMMENT ON COLUMN haiti.company."xCompanyID" IS 'Codice Azienda';
+COMMENT ON COLUMN haiti.company."xRagioneSociale" IS 'Ragione Sociale';
+COMMENT ON COLUMN haiti.company."xCodiceFiscale" IS 'C.F.';
+COMMENT ON COLUMN haiti.company."xPartitaIva" IS 'P.IVA';
+COMMENT ON COLUMN haiti.company."xPassword" IS 'Password';
+COMMENT ON COLUMN haiti.company."xClasseID1" IS 'Classe 1';
+COMMENT ON COLUMN haiti.company."xClasseID2" IS 'Classe 2';
+COMMENT ON COLUMN haiti.company."xParametroID" IS 'Parametro';
+COMMENT ON COLUMN haiti.company."xTipoAziendaID" IS 'Forma Giuridica';
+COMMENT ON COLUMN haiti.company."xSedeLegaleIndirizzo" IS 'Sede Legale — Indirizzo';
+COMMENT ON COLUMN haiti.company."xSedeLegaleCap" IS 'Sede Legale — CAP';
+COMMENT ON COLUMN haiti.company."xSedeLegaleLocalità" IS 'Sede Legale — Località';
+COMMENT ON COLUMN haiti.company."xSedeLocaleProvincia" IS 'Sede Legale — Provincia';
+COMMENT ON COLUMN haiti.company."xSedeLegaleNazione" IS 'Sede Legale — Nazione';
+COMMENT ON COLUMN haiti.company."xSedeOperativaIndirizzo" IS 'Sede Operativa — Indirizzo';
+COMMENT ON COLUMN haiti.company."xSedeOperativaCap" IS 'Sede Operativa — CAP';
+COMMENT ON COLUMN haiti.company."xSedeOperativaLocalità" IS 'Sede Operativa — Località';
+COMMENT ON COLUMN haiti.company."xSedeOperativaProvincia" IS 'Sede Operativa — Provincia';
+COMMENT ON COLUMN haiti.company."xSedeOperativaNazione" IS 'Sede Operativa — Nazione';
+COMMENT ON COLUMN haiti.company."xNote" IS 'note varie';
+COMMENT ON COLUMN haiti.company."xValutaID" IS 'codice valuta';
+COMMENT ON COLUMN haiti.company."xCcontabileID" IS 'codice della contabilità utilizzata';
+COMMENT ON COLUMN haiti.company."xLinguaID" IS 'codice lingua';
+COMMENT ON COLUMN haiti.company."xCodiceIata" IS 'codice IATA';
 
+-- Lo storico non rinomina i campi Excel: non sono colonne di questa tabella.
+-- Quando il sistema scrive snapshot, le chiavi sono i nomi colonna di
+-- haiti.company, quindi xCompanyID, xRagioneSociale, e gli altri nomi del foglio.
 CREATE TABLE haiti.company_history (
   id bigint PRIMARY KEY DEFAULT nextval('haiti.company_history_id_seq'),
   company_id uuid,
@@ -142,7 +150,9 @@ COMMIT;
 --   FROM information_schema.columns
 --  WHERE table_schema = 'haiti' AND table_name IN ('company', 'company_history')
 --  ORDER BY table_name, ordinal_position;
--- SELECT c.relname, obj_description(c.oid)
---   FROM pg_class c
+-- SELECT a.attname, col_description(a.attrelid, a.attnum)
+--   FROM pg_attribute a
+--   JOIN pg_class c ON c.oid = a.attrelid
 --   JOIN pg_namespace n ON n.oid = c.relnamespace
---  WHERE n.nspname = 'haiti' AND c.relname IN ('company', 'company_history');
+--  WHERE n.nspname = 'haiti' AND c.relname = 'company' AND a.attnum > 0 AND NOT a.attisdropped
+--  ORDER BY a.attnum;
